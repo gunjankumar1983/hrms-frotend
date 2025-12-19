@@ -1,0 +1,4 @@
+{
+  "name": "Nexus HRMS",
+  "description": "A comprehensive Human Resource Management System frontend designed to connect with a Spring Boot backend. Features role-based access for Admins and Employees, including Attendance, Payroll, and Employee Management."
+}
