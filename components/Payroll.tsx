@@ -32,7 +32,7 @@ const Payroll: React.FC<PayrollProps> = ({ user }) => {
     try {
       // Matches: localhost:8080/payroll/assign?empId=X&structureId=1
       // As per your requirement, we use Structure ID 1 which contains components 1,2,3,4,5
-      await payrollService.assignStructure(Number(searchId), 1); 
+      await payrollService.assignStructure(Number(searchId), 2); 
       setStatusMsg({ type: 'success', text: `Standard Structure successfully assigned to Employee ${searchId}` });
     } catch (err: any) {
       setStatusMsg({ type: 'error', text: err.message || "Failed to assign structure." });
