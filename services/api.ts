@@ -57,7 +57,7 @@ export const fetchAPI = async (endpoint: string, options: RequestInit = {}) => {
     return result && result.data !== undefined ? result.data : result;
   } catch (error: any) {
     if (error.message.includes('Failed to fetch')) {
-      throw new Error('Backend Server is offline (localhost:8080)');
+      throw new Error('Backend Server is unreachable or blocked (CORS / Network issue)');
     }
     throw error;
   }
