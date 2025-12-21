@@ -1,8 +1,8 @@
 import { Employee, User, Role, AttendanceLog } from '../types';
 
-const BASE_URL = 'http://localhost:8080';
+const BASE_URL = 'https://hrms-backend-8-zn0w.onrender.com';
 
-// --- HELPER: JWT DECODER ---
+
 const parseJwt = (token: string) => {
   try {
     const base64Url = token.split('.')[1];
@@ -17,7 +17,7 @@ const parseJwt = (token: string) => {
   }
 };
 
-// --- HELPER: HEADERS ---
+
 const getHeaders = (isMultipart = false) => {
   const token = localStorage.getItem('auth_token');
   const tenantId = localStorage.getItem('tenant_id') || 'DEFAULT';
@@ -34,9 +34,7 @@ const getHeaders = (isMultipart = false) => {
   return headers;
 };
 
-/**
- * GENERIC FETCH WRAPPER
- */
+
 export const fetchAPI = async (endpoint: string, options: RequestInit = {}) => {
   try {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
@@ -65,7 +63,7 @@ export const fetchAPI = async (endpoint: string, options: RequestInit = {}) => {
   }
 };
 
-// --- AUTH MODULE ---
+
 export const login = async (username: string, password: string, tenantId: string): Promise<User> => {
   localStorage.setItem('tenant_id', tenantId);
   
@@ -115,7 +113,7 @@ export const register = async (userData: any, tenantId: string) => {
   return login(userData.username, userData.password, tenantId);
 };
 
-// --- EMPLOYEE MODULE ---
+
 export const getEmployees = (department?: string, role?: string, keyword?: string) => {
   const params = new URLSearchParams();
   if (department) params.append('department', department);
@@ -138,7 +136,7 @@ export const createEmployee = async (data: Employee): Promise<Employee> => {
 export const deleteEmployee = (id: number) => 
   fetchAPI(`/employee/${id}`, { method: 'DELETE' });
 
-// --- ATTENDANCE MODULE ---
+
 export const punchAttendance = (type: 'IN' | 'OUT') => 
   fetchAPI(type === 'IN' ? '/attendance/punch-in' : '/attendance/punch-out', { 
     method: 'POST', 
@@ -153,7 +151,7 @@ export const getAttendanceLogs = async (employeeId: number) => {
 
 export const getAttendanceStats = async (employeeId: number) => {
   const data = await getAttendanceLogs(employeeId);
-  // Ensure we are working with an array even if the response is unexpected
+
   const daysArray = Array.isArray(data) ? data : (data?.days || []);
   
   return daysArray.map((item: any) => {
