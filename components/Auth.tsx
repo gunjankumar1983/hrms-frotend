@@ -82,7 +82,7 @@ const Auth: React.FC<AuthProps> = ({ onLogin }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
         {/* Branding Header */}
         <div className="bg-slate-900 p-8 text-center">
-          <h1 className="text-3xl font-bold text-white tracking-wider">HRMS</h1>
+          <h1 className="text-3xl font-bold text-white tracking-wider">Sisuni HRMS</h1>
           <p className="text-slate-400 mt-2 text-sm">Enterprise Resource Management</p>
         </div>
 
