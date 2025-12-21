@@ -1,9 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { User } from '../types';
-import { punchAttendance, getAttendanceLogs, getAttendanceStats, getMyDailyAttendance } from '../services/api';
-import { Clock, Search, BarChart3, AlertCircle, Calendar } from 'lucide-react';
+import { punchAttendance, getAttendanceLogs, getMyDailyAttendance } from '../services/api';
+import { Search, AlertCircle, Calendar } from 'lucide-react';
 import { format, isValid } from 'date-fns';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 interface AttendanceProps { user: User; }
 
@@ -13,7 +12,6 @@ const Attendance: React.FC<AttendanceProps> = ({ user }) => {
   const [loading, setLoading] = useState(false);
   const [searchId, setSearchId] = useState('');
   const [targetEmployeeId, setTargetEmployeeId] = useState<number | undefined>(user?.employeeId);
-  const [stats, setStats] = useState<{ date: string; hours: number }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin = user?.roles?.some(r => ['ADMIN', 'ROLE_ADMIN'].includes(r));
@@ -29,18 +27,15 @@ const Attendance: React.FC<AttendanceProps> = ({ user }) => {
     if (!empId) return;
     setLoading(true);
     try {
-      const [dailyRes, combinedRes, statRes] = await Promise.all([
-        getMyDailyAttendance(), // Fetch today's punch status
-        getAttendanceLogs(empId),
-        getAttendanceStats(empId)
+      const [dailyRes, combinedRes] = await Promise.all([
+        getMyDailyAttendance(),
+        getAttendanceLogs(empId)
       ]);
-
       setTodayLog(dailyRes);
       setLogs(combinedRes?.days || []);
-      setStats(statRes || []);
       setError(null);
     } catch (e: any) {
-      setError("Sync Error: " + e.message);
+      setError(e.message);
     } finally {
       setLoading(false);
     }
@@ -52,21 +47,19 @@ const Attendance: React.FC<AttendanceProps> = ({ user }) => {
     }
   }, [targetEmployeeId, isEmployee, isAdmin, user?.employeeId, loadData]);
 
-  // FIX: Immediate UI Update Logic
   const handlePunch = async () => {
     if (!isEmployee) return;
     setLoading(true);
     setError(null);
     try {
-      const type = !todayLog?.punchIn ? 'IN' : 'OUT';
+      const type = (todayLog && todayLog.punchIn) ? 'OUT' : 'IN';
       const updatedLog = await punchAttendance(type); 
-      
-      // Update UI immediately with the response from the server
       setTodayLog(updatedLog); 
-      
-      // Refresh the history table in the background
-      loadData(user?.employeeId); 
+      await loadData(user?.employeeId); 
     } catch (e: any) {
+      if (e.message.includes("Already punched in")) {
+        await loadData(user?.employeeId);
+      }
       setError(e.message);
     } finally {
       setLoading(false);
@@ -165,3 +158,5 @@ const Attendance: React.FC<AttendanceProps> = ({ user }) => {
 };
 
 export default Attendance;
+
+// GUNJAN
