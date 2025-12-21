@@ -1,237 +1,178 @@
-import React, { useState, useEffect } from 'react';
-import { User, Role, Payslip } from '../types';
-import { getPayslip } from '../services/api';
-import { Download, FileText, DollarSign, PieChart as PieChartIcon, Search, AlertCircle } from 'lucide-react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import React, { useState } from 'react';
+import { payrollService } from '../services/payroll';
+import { generatePayslipPDF } from '../utils/payrollDownload';
+import Profile from './Profile'; 
+import { 
+  Search, Link, Play, Settings, Loader2, 
+  CheckCircle, AlertTriangle, Calendar, Layers 
+} from 'lucide-react';
 
 interface PayrollProps {
-  user: User;
+  user: any;
 }
 
 const Payroll: React.FC<PayrollProps> = ({ user }) => {
-  const [payslip, setPayslip] = useState<Payslip | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  
-  // Admin Search State
   const [searchId, setSearchId] = useState('');
-  const [currentViewId, setCurrentViewId] = useState<number | undefined>(user.employeeId);
+  const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
 
-  const isAdmin = user.roles.includes(Role.ADMIN);
+  // Dynamically select month and year for Admin processing
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
-  useEffect(() => {
-    // If regular employee, load immediately
-    if (!isAdmin && user.employeeId) {
-        fetchPayslip(user.employeeId);
-    }
-  }, [user.employeeId, isAdmin]);
+  // Determine if the logged-in user has Admin privileges
+  const isAdmin = user.roles.some((role: string) => 
+    role === 'ROLE_ADMIN' || role === 'ADMIN'
+  );
 
-  const fetchPayslip = async (empId: number) => {
+  // 1. Assign Salary Structure (ID: 1 - Standard Structure) to the targeted Employee ID
+  const handleAssignStructure = async () => {
+    if (!searchId) return alert("Please enter an Employee ID");
     setLoading(true);
-    setError('');
-    setPayslip(null);
     try {
-        const data = await getPayslip(empId, 12, 2025);
-        setPayslip(data);
-    } catch (err) {
-        setError('Payslip not found for this employee/period.');
+      // Matches: localhost:8080/payroll/assign?empId=X&structureId=1
+      // As per your requirement, we use Structure ID 1 which contains components 1,2,3,4,5
+      await payrollService.assignStructure(Number(searchId), 1); 
+      setStatusMsg({ type: 'success', text: `Standard Structure successfully assigned to Employee ${searchId}` });
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: err.message || "Failed to assign structure." });
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
   };
 
-  const handleAdminSearch = (e: React.FormEvent) => {
-      e.preventDefault();
-      if(searchId) {
-          const id = Number(searchId);
-          setCurrentViewId(id);
-          fetchPayslip(id);
-      }
+  // 2. Run Payroll calculation and download PDF for any Employee ID
+  const handleRunAndDownload = async () => {
+    if (!searchId) return alert("Please enter an Employee ID");
+    setLoading(true);
+    try {
+      // Endpoint: localhost:8080/payroll/run?empId=X&month=M&year=Y
+      const payslipData = await payrollService.runPayroll(Number(searchId), selectedMonth, selectedYear);
+      
+      // Generate professional PDF using utility
+      generatePayslipPDF(payslipData, `Employee_ID_${searchId}`);
+      
+      setStatusMsg({ type: 'success', text: "Payroll processed and PDF generated!" });
+    } catch (err: any) {
+      setStatusMsg({ type: 'error', text: "Error: Ensure structure is assigned and attendance logs exist." });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDownload = () => {
-    if (!payslip) return;
+  // IF EMPLOYEE: Show their centered profile and own payslips
+  if (!isAdmin) {
+    return <Profile user={user} />;
+  }
 
-    // Create a text representation of the payslip
-    const content = `
-    NEXUS HRMS - PAYSLIP
-    --------------------
-    Employee ID: ${payslip.employeeId}
-    Period: ${payslip.month}/${payslip.year}
-    
-    EARNINGS:
-    ${payslip.components.filter(c => c.type === 'EARNING').map(c => `- ${c.name}: Rs. ${c.amount}`).join('\n')}
-    --------------------
-    Total Earnings: Rs. ${payslip.totalEarnings}
-    
-    DEDUCTIONS:
-    ${payslip.components.filter(c => c.type === 'DEDUCTION').map(c => `- ${c.name}: Rs. ${c.amount}`).join('\n')}
-    --------------------
-    Total Deductions: Rs. ${payslip.totalDeductions}
-    
-    ====================
-    NET PAY: Rs. ${payslip.netPay}
-    ====================
-    `;
-
-    // Create a Blob and trigger download
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Payslip_${payslip.employeeId}_${payslip.month}_${payslip.year}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
-  };
-
+  // IF ADMIN: Show the Payroll Terminal
   return (
-    <div className="space-y-6">
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <h2 className="text-xl font-bold text-slate-800">
-                {isAdmin ? 'Payroll Administration' : 'My Payroll'}
-            </h2>
-            
-            {isAdmin && (
-                <form onSubmit={handleAdminSearch} className="flex gap-2">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
-                        <input 
-                            type="number" 
-                            placeholder="Employee ID"
-                            value={searchId}
-                            onChange={e => setSearchId(e.target.value)}
-                            className="pl-10 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm"
-                        />
-                    </div>
-                    <button type="submit" className="bg-slate-800 text-white px-4 py-2 rounded-lg hover:bg-slate-700 text-sm">
-                        Search
-                    </button>
-                </form>
-            )}
-            
-            {!isAdmin && (
-                 <button 
-                    onClick={() => user.employeeId && fetchPayslip(user.employeeId)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition"
-                >
-                    Refresh
-                </button>
-            )}
+    <div className="max-w-4xl mx-auto space-y-6 p-6 animate-in fade-in duration-500">
+      <div className="bg-white rounded-[40px] shadow-sm border border-slate-200 p-12">
+        <div className="flex items-center gap-5 mb-12">
+          <div className="p-4 bg-indigo-600 text-white rounded-3xl shadow-xl shadow-indigo-100">
+            <Settings size={32} />
+          </div>
+          <div>
+            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Payroll Operations</h2>
+            <p className="text-slate-500 font-medium">Link structures and execute salary calculations for IDs</p>
+          </div>
         </div>
 
-        {error && (
-            <div className="bg-red-50 text-red-700 p-4 rounded-xl flex items-center">
-                <AlertCircle className="h-5 w-5 mr-2" />
-                {error}
+        {/* Configuration Area */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-10">
+          <div className="space-y-3">
+            <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Target ID</label>
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
+              <input 
+                type="number" 
+                placeholder="Ex: 5 or 8"
+                className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold text-slate-700"
+                value={searchId}
+                onChange={(e) => setSearchId(e.target.value)}
+              />
             </div>
-        )}
+          </div>
 
-        {!payslip ? (
-             <div className="bg-slate-50 border border-slate-200 rounded-xl p-12 text-center text-slate-500">
-                <FileText className="h-12 w-12 mx-auto mb-3 text-slate-400" />
-                <p>{isAdmin ? "Enter an Employee ID to view payroll details." : "Loading your payslip..."}</p>
-             </div>
-        ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Payslip Card */}
-                <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div className="bg-slate-800 text-white p-6 flex justify-between items-center">
-                        <div>
-                            <h3 className="text-lg font-bold">Payslip for {payslip.month}/{payslip.year}</h3>
-                            <p className="text-slate-300 text-sm">Nexus HRMS Pvt Ltd.</p>
-                        </div>
-                        <button 
-                            onClick={handleDownload}
-                            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-md text-sm transition"
-                        >
-                            <Download size={16} />
-                            Download
-                        </button>
-                    </div>
-                    <div className="p-6">
-                        <div className="grid grid-cols-2 gap-8 mb-8">
-                            <div>
-                                <h4 className="text-sm font-semibold text-slate-500 uppercase mb-3">Earnings</h4>
-                                <div className="space-y-2">
-                                    {payslip.components.filter(c => c.type === 'EARNING').map((c, i) => (
-                                        <div key={i} className="flex justify-between text-sm">
-                                            <span className="text-slate-600">{c.name}</span>
-                                            <span className="font-medium text-slate-900">₹{c.amount.toLocaleString()}</span>
-                                        </div>
-                                    ))}
-                                    <div className="border-t pt-2 flex justify-between font-bold text-slate-800">
-                                        <span>Total Earnings</span>
-                                        <span>₹{payslip.totalEarnings.toLocaleString()}</span>
-                                    </div>
-                                </div>
-                            </div>
-                             <div>
-                                <h4 className="text-sm font-semibold text-slate-500 uppercase mb-3">Deductions</h4>
-                                <div className="space-y-2">
-                                    {payslip.components.filter(c => c.type === 'DEDUCTION').map((c, i) => (
-                                        <div key={i} className="flex justify-between text-sm">
-                                            <span className="text-slate-600">{c.name}</span>
-                                            <span className="font-medium text-slate-900">₹{c.amount.toLocaleString()}</span>
-                                        </div>
-                                    ))}
-                                    <div className="border-t pt-2 flex justify-between font-bold text-red-600">
-                                        <span>Total Deductions</span>
-                                        <span>₹{payslip.totalDeductions.toLocaleString()}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="bg-blue-50 p-4 rounded-lg flex justify-between items-center">
-                            <span className="text-blue-800 font-semibold">Net Payable Salary</span>
-                            <span className="text-2xl font-bold text-blue-700">₹{payslip.netPay.toLocaleString()}</span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Chart */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col">
-                    <h3 className="text-sm font-bold text-slate-700 uppercase mb-4 flex items-center">
-                        <PieChartIcon className="h-4 w-4 mr-2" />
-                        Salary Distribution
-                    </h3>
-                    <div className="flex-1 min-h-[200px]">
-                         <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={[
-                                        { name: 'Net Pay', value: payslip.netPay },
-                                        { name: 'Deductions', value: payslip.totalDeductions }
-                                    ]}
-                                    cx="50%"
-                                    cy="50%"
-                                    innerRadius={60}
-                                    outerRadius={80}
-                                    fill="#8884d8"
-                                    paddingAngle={5}
-                                    dataKey="value"
-                                >
-                                    <Cell key="cell-0" fill="#3b82f6" />
-                                    <Cell key="cell-1" fill="#ef4444" />
-                                </Pie>
-                                <Tooltip />
-                            </PieChart>
-                        </ResponsiveContainer>
-                    </div>
-                    <div className="mt-4 flex justify-center gap-4 text-xs">
-                        <div className="flex items-center">
-                            <div className="w-3 h-3 bg-blue-500 rounded-full mr-1"></div>
-                            <span>Take Home</span>
-                        </div>
-                         <div className="flex items-center">
-                            <div className="w-3 h-3 bg-red-500 rounded-full mr-1"></div>
-                            <span>Tax & PF</span>
-                        </div>
-                    </div>
-                </div>
+          <div className="space-y-3">
+            <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Process Month</label>
+            <div className="relative">
+              <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <select 
+                value={selectedMonth} 
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-slate-700 appearance-none outline-none"
+              >
+                {Array.from({ length: 12 }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Process Year</label>
+            <select 
+              value={selectedYear} 
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+              className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold text-slate-700 outline-none"
+            >
+              <option value={2025}>2025</option>
+              <option value={2024}>2024</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Execution Actions */}
+        <div className="flex flex-col md:flex-row gap-5">
+          <button 
+            onClick={handleAssignStructure}
+            disabled={loading}
+            className="flex-1 flex items-center justify-center gap-3 bg-slate-100 hover:bg-slate-200 text-slate-700 px-6 py-5 rounded-2xl font-black transition-all disabled:opacity-50 active:scale-95"
+          >
+            <Layers size={22} />
+            Assign Structure ID: 1
+          </button>
+
+          <button 
+            onClick={handleRunAndDownload}
+            disabled={loading}
+            className="flex-1 flex items-center justify-center gap-3 bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-5 rounded-2xl font-black transition-all shadow-2xl shadow-indigo-100 disabled:opacity-50 active:scale-95"
+          >
+            {loading ? <Loader2 className="animate-spin" size={22} /> : <Play size={22} />}
+            Run & Download PDF
+          </button>
+        </div>
+
+        {/* Status Feedback */}
+        {statusMsg.text && (
+          <div className={`mt-10 p-6 rounded-3xl flex items-center gap-4 border-2 ${
+            statusMsg.type === 'success' 
+              ? 'bg-green-50 text-green-700 border-green-100' 
+              : 'bg-red-50 text-red-700 border-red-100'
+          }`}>
+            {statusMsg.type === 'success' ? <CheckCircle size={24} /> : <AlertTriangle size={24} />}
+            <span className="text-sm font-black uppercase tracking-tight">{statusMsg.text}</span>
+          </div>
         )}
+      </div>
+
+      {/* Admin Information Card */}
+      <div className="bg-slate-900 rounded-[32px] p-8 text-white flex items-start gap-5">
+        <div className="p-3 bg-white/10 text-indigo-400 rounded-xl">
+          <AlertTriangle size={24} />
+        </div>
+        <div>
+          <h4 className="font-bold text-lg mb-1 tracking-tight">System Workflow Reminder</h4>
+          <p className="text-slate-400 text-sm leading-relaxed font-medium">
+            Processing requires Structure ID 1 (BASIC, HRA, DA, PF, PT) to be assigned. 
+            The system calculates net salary using attendance logs for the period selected.
+          </p>
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,17 +1,20 @@
+// --- ENUMS ---
 export enum Role {
-  ADMIN = 'ADMIN',
-  EMPLOYEE = 'EMPLOYEE'
+  ADMIN = 'ROLE_ADMIN',
+  EMPLOYEE = 'ROLE_EMPLOYEE'
 }
 
+// --- AUTH & USER MODULE ---
 export interface User {
   username: string;
   email: string;
-  roles: Role[];
-  employeeId?: number; // Optional, only for employees
+  roles: string[]; 
+  employeeId?: number;
   tenantId: string;
-  token?: string; // JWT Token
+  token?: string;
 }
 
+// --- EMPLOYEE MODULE ---
 export interface JobDetails {
   department: string;
   designation: string;
@@ -28,6 +31,10 @@ export interface ContactDetails {
   addressLine1: string;
   addressLine2: string;
   city: string;
+  state: string;
+  postalCode: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
 }
 
 export interface Employee {
@@ -42,25 +49,49 @@ export interface Employee {
   contact: ContactDetails;
 }
 
-export interface AttendanceLog {
-  id: number;
-  employeeId: number;
-  punchTime: string;
-  punchType: 'IN' | 'OUT';
+// --- ATTENDANCE MODULE ---
+export interface AttendanceStats {
   date: string;
+  hours: number;
+}
+
+export interface AttendanceResponse {
+  punchIn: string | null;
+  punchOut: string | null;
+  status?: string;
+  workedMinutes?: number;
+}
+
+export interface AttendanceLog {
+  date: string;
+  status: string;
+  workedMinutes: number;
+  punchIn?: string;
+  punchOut?: string;
+}
+
+// --- LEAVE MODULE (Updated for Apply & Approve) ---
+export interface LeaveType {
+  id: number;
+  name: string;
+  description?: string;
 }
 
 export interface LeaveRequest {
-  id: number;
+  id?: number;
   employeeId: number;
   leaveTypeId: number;
   startDate: string;
   endDate: string;
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  managerId?: number;
+  remarks?: string;
 }
 
-export interface PayrollComponent {
+// --- PAYROLL MODULE ---
+export interface SalaryComponent {
+  id?: number;
   code: string;
   name: string;
   type: 'EARNING' | 'DEDUCTION';
@@ -68,12 +99,22 @@ export interface PayrollComponent {
   percentage?: number;
 }
 
+export interface SalaryStructure {
+  id?: number;
+  name: string;
+  components: SalaryComponent[];
+}
+
 export interface Payslip {
-  month: string;
-  year: number;
   employeeId: number;
-  totalEarnings: number;
-  totalDeductions: number;
-  netPay: number;
-  components: { name: string; amount: number; type: string }[];
+  month: number;
+  year: number;
+  grossSalary: number;
+  pf: number;
+  esi: number;
+  tds: number;
+  pt: number;
+  netSalary: number;
+  generatedAt: string;
+  status?: string;
 }

@@ -25,10 +25,11 @@ const Layout: React.FC<LayoutProps> = ({ children, user, currentView, onNavigate
 
   const isAdmin = user.roles.includes(Role.ADMIN);
 
+  // Added 'profile' to navItems logic (though we trigger it via the user card below)
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
     { id: 'employees', label: 'Employees', icon: Users, show: true }, 
-    { id: 'attendance', label: 'Attendance', icon: Clock, show: true }, // Changed: Visible to all
+    { id: 'attendance', label: 'Attendance', icon: Clock, show: true },
     { id: 'payroll', label: 'Payroll', icon: DollarSign, show: true },
     { id: 'leaves', label: 'Leaves', icon: Briefcase, show: true },
   ];
@@ -81,16 +82,27 @@ const Layout: React.FC<LayoutProps> = ({ children, user, currentView, onNavigate
           </nav>
         </div>
 
+        {/* User Identity Section - Now Clickable for Profile */}
         <div className="absolute bottom-0 w-full p-4 border-t border-slate-800 bg-slate-900">
-          <div className="flex items-center mb-4 px-2">
-            <div className="h-8 w-8 rounded-full bg-blue-500 flex items-center justify-center text-sm font-bold">
+          <button 
+            onClick={() => {
+              onNavigate('profile');
+              setIsMobileMenuOpen(false);
+            }}
+            className={`
+              flex items-center mb-4 px-2 w-full p-2 rounded-lg transition-colors text-left
+              ${currentView === 'profile' ? 'bg-slate-800 ring-1 ring-blue-500' : 'hover:bg-slate-800'}
+            `}
+          >
+            <div className="h-8 w-8 rounded-full bg-blue-500 flex items-center justify-center text-sm font-bold shrink-0">
               {user.username.charAt(0).toUpperCase()}
             </div>
-            <div className="ml-3">
-              <p className="text-sm font-medium text-white">{user.username}</p>
-              <p className="text-xs text-slate-400 capitalize">{user.roles.join(', ').toLowerCase()}</p>
+            <div className="ml-3 overflow-hidden">
+              <p className="text-sm font-medium text-white truncate">{user.username}</p>
+              <p className="text-xs text-slate-400 capitalize truncate">{user.roles.join(', ').toLowerCase().replace('role_', '')}</p>
             </div>
-          </div>
+          </button>
+
           <button 
             onClick={onLogout}
             className="w-full flex items-center px-4 py-2 text-sm font-medium text-red-400 hover:bg-slate-800 hover:text-red-300 rounded-md transition-colors"
